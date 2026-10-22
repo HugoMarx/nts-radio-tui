@@ -2,15 +2,16 @@ package connector
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"net"
-	"nts-cli/channel"
 	"os"
 	"os/exec"
 	"syscall"
-)
 
+	"nts-cli/channel"
+
+	tea "charm.land/bubbletea/v2"
+)
 
 type MpvCommand struct {
 	Args []string `json:"command"`
@@ -25,6 +26,7 @@ type MpvMessage struct {
 var (
 	conn    net.Conn
 	encoder *json.Encoder
+	debug, _ = tea.LogToFile("debug.log", "debug")
 )
 
 func InitPlayer(channel channel.Channel) error {
@@ -49,6 +51,8 @@ func InitPlayer(channel channel.Channel) error {
 			if err := decoder.Decode(&response); err != nil {
 				log.Fatal(err)
 			}
+
+			log.Println(response)
 		}
 	}()
 
@@ -60,13 +64,14 @@ func InitPlayer(channel channel.Channel) error {
 		"mpv",
 		channel.GetUrl(),
 		"--input-ipc-client=fd://3",
-		"--no-terminal",
+		"--no-input-terminal",
+		"--msg-level=statusline=no",
 	)
 
 	cmd.ExtraFiles = []*os.File{mpvEnd}
 
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	cmd.Stdout = debug
+	cmd.Stderr = debug
 
 	if err := cmd.Start(); err != nil {
 		return err
@@ -81,6 +86,18 @@ func InitPlayer(channel channel.Channel) error {
 
 func LoadStream(channel channel.Channel) {
 	if err := encoder.Encode(MpvCommand{Args: []string{"loadfile", channel.GetUrl()}}); err != nil {
-		fmt.Println(err.Error())
+		log.Println(err.Error())
+	}
+}
+
+func Mute() {
+	if err := encoder.Encode(MpvCommand{Args: []string{"cycle", "mute"}}); err != nil {
+		log.Println(err.Error())
+	}
+}
+
+func GetMetadata() {
+	if err := encoder.Encode(MpvCommand{Args: []string{"get_property", "metadata"}}); err != nil {
+		log.Println(err)
 	}
 }

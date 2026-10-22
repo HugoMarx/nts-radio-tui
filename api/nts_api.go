@@ -1,0 +1,112 @@
+package api
+
+import (
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"time"
+)
+
+const (
+	NTSApiBasePath = "https://www.nts.live/api/v2"
+	NTSApiLive     = NTSApiBasePath + "/live"
+	NTSAPiMixtapes = NTSApiBasePath + "/mixtapes"
+)
+
+type LiveResults struct {
+	Results []Live `json:"results"`
+}
+
+type MixtapeResults struct {
+	Results []Mixtape `json:"results"`
+}
+
+type Live struct {
+	ChannelName string    `json:"channel_name"`
+	Now         Broadcast `json:"now"`
+	Next        Broadcast `json:"next"`
+}
+
+type Broadcast struct {
+	Title  string              `json:"broadcast_title"`
+	Start  time.Time           `json:"start_timestamp"`
+	End    time.Time           `json:"end_timestamp"`
+	Embeds Embeds              `json:"embeds"`
+	Links  []map[string]string `json:"links"`
+}
+
+type Mixtape struct {
+	Title                  string       `json:"title"`
+	Alias                  string       `json:"mixtape_alias"`
+	Subtitle               string       `json:"subtitle"`
+	Description            string       `json:"description"`
+	AudioStreamEndpoint    string       `json:"audio_stream_endpoint"`
+	AudioStreamEndpointMp3 string       `json:"audio_stream_endpoint_hls_mp3"`
+	AudioStreamEndpointAac string       `json:"audio_stream_endpoint_hls_aac"`
+	Media                  MixtapeMedia `json:"media"`
+}
+
+type Embeds struct {
+	Details Details `json:"details"`
+}
+
+type Details struct {
+	Status        string              `json:"status"`
+	Updated       time.Time           `json:"updated"`
+	Name          string              `json:"name"`
+	Description   string              `json:"description"`
+	Moods         []map[string]string `json:"moods"`
+	Genres        []map[string]string `json:"genres"`
+	LocationShort string              `json:"location_short"`
+	LocationLong  string              `json:"location_long"`
+	Media         BroadcastMedia      `json:"media"`
+	Links         []map[string]string `json:"links"`
+}
+
+type BroadcastMedia struct {
+	BackgroundLarge       string `json:"background_large"`
+	BackgroundMediumLarge string `json:"background_medium_large"`
+	BackgroundMedium      string `json:"background_medium"`
+	BackgroundSmall       string `json:"background_small"`
+	BackgroundThumb       string `json:"background_thumb"`
+	PictureLarge          string `json:"picture_large"`
+	PictureMediumLarge    string `json:"picture_medium_large"`
+	PictureMedium         string `json:"picture_medium"`
+	PictureSmall          string `json:"picture_small"`
+	PictureThumb          string `json:"picture_thumb"`
+}
+
+type MixtapeMedia struct {
+	AnimationLargeLandscape string `json:"animation_large_landscape"`
+	AnimationLargePortrait  string `json:"animation_large_portrait"`
+	AnimationThumb          string `json:"animation_thumb"`
+	IconBlack               string `json:"icon_black"`
+	IconWhite               string `json:"icon_white"`
+	PictureLarge            string `json:"picture_large"`
+	PictureMedium           string `json:"picture_medium"`
+	PictureMediumLarge      string `json:"picture_medium_large"`
+	PictureSmall            string `json:"picture_small"`
+	PictureThumb            string `json:"picture_thumb"`
+}
+
+func FetchLiveData() {
+	response, err := http.Get(NTSApiLive)
+	if err != nil {
+		log.Println(err.Error())
+	}
+
+	responseData, err := io.ReadAll(response.Body)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	var liveResults LiveResults
+	if err := json.Unmarshal(responseData, &liveResults); err != nil {
+		log.Fatal(err)
+	}
+
+	b, err := json.MarshalIndent(liveResults, "", "  ")
+
+	log.Println(string(b))
+}

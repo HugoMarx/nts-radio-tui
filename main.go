@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 
+	"nts-cli/api"
 	"nts-cli/channel"
 	"nts-cli/connector"
 
@@ -31,8 +32,6 @@ type model struct {
 
 var docStyle = lipgloss.NewStyle().Margin(1, 2)
 
-var debug, _ = tea.LogToFile("debug.log", "debug")
-
 func main() {
 	p := tea.NewProgram(initialModel())
 	if _, err := p.Run(); err != nil {
@@ -48,15 +47,19 @@ func initialModel() model {
 		items = append(items, item{id: v.GetId(), title: v.GetName(), desc: v.GetUrl(), channel: v})
 	}
 
-	return model{
+	model := model{
 		list: list.New(items, list.NewDefaultDelegate(), 0, 0),
 	}
+
+	model.list.Title = "NTS Radio"
+	api.FetchLiveData()
+	return model
 }
 
 func (m model) Init() tea.Cmd {
 	initChannel, err := channel.GetChannel("live_1")
 	if err != nil {
-		fmt.Println(err)
+		log.Println(err)
 	}
 	if err := connector.InitPlayer(initChannel); err != nil {
 		log.Fatal(err)
@@ -67,12 +70,17 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		if msg.String() == "ctrl+c" {
+		if msg.String() == "ctrl+c" || msg.String() == "q" {
 			return m, tea.Quit
 		}
 
-		// if msg.String() == "up" || msg.String() == "down" {
-		// }
+		if msg.String() == "space" {
+			connector.Mute()
+		}
+
+		if msg.String() == "up" || msg.String() == "down" {
+			connector.GetMetadata()
+		}
 
 	case tea.WindowSizeMsg:
 		h, v := docStyle.GetFrameSize()
@@ -83,7 +91,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.list, cmd = m.list.Update(msg)
 
 	connector.LoadStream(m.list.SelectedItem().(item).channel)
-	debug.Write([]byte(m.list.SelectedItem().FilterValue() + "\n"))
 
 	return m, cmd
 }
