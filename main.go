@@ -33,6 +33,16 @@ type model struct {
 var docStyle = lipgloss.NewStyle().Margin(1, 2)
 
 func main() {
+	// if _, err := cache.Write([]byte("{\"payload\": \"nts\"}")); err != nil {
+	// 	log.Fatal(err)
+	// }
+
+	// c, err := cache.Read()
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// fmt.Println(string(c))
+
 	p := tea.NewProgram(initialModel())
 	if _, err := p.Run(); err != nil {
 		fmt.Println("Error running program:", err)

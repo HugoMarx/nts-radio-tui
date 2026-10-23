@@ -106,7 +106,7 @@ func FetchLiveData() {
 		log.Fatal(err)
 	}
 
-	b, err := json.MarshalIndent(liveResults, "", "  ")
+	// b, err := json.MarshalIndent(liveResults, "", "  ")
 
-	log.Println(string(b))
+	// log.Println(string(b))
 }
