@@ -29,7 +29,7 @@ var (
 	debug, _ = tea.LogToFile("debug.log", "debug")
 )
 
-func InitPlayer(channel channel.Channel) error {
+func InitPlayer(channel channel.NTSChannel) error {
 	fd, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
 	if err != nil {
 		return err
@@ -62,7 +62,7 @@ func InitPlayer(channel channel.Channel) error {
 
 	cmd := exec.Command(
 		"mpv",
-		channel.GetUrl(),
+		channel.StreamUrl,
 		"--input-ipc-client=fd://3",
 		"--no-input-terminal",
 		"--msg-level=statusline=no",
@@ -84,8 +84,8 @@ func InitPlayer(channel channel.Channel) error {
 	return nil
 }
 
-func LoadStream(channel channel.Channel) {
-	if err := encoder.Encode(MpvCommand{Args: []string{"loadfile", channel.GetUrl()}}); err != nil {
+func LoadStream(channel channel.NTSChannel) {
+	if err := encoder.Encode(MpvCommand{Args: []string{"loadfile", channel.StreamUrl}}); err != nil {
 		log.Println(err.Error())
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"log"
 	"os"
 
-	"nts-cli/api"
 	"nts-cli/channel"
 	"nts-cli/connector"
 
@@ -15,17 +14,6 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-type item struct {
-	id      string
-	title   string
-	desc    string
-	channel channel.Channel
-}
-
-func (i item) Title() string       { return i.title }
-func (i item) Description() string { return i.desc }
-func (i item) FilterValue() string { return i.title }
-
 type model struct {
 	list list.Model
 }
@@ -33,16 +21,6 @@ type model struct {
 var docStyle = lipgloss.NewStyle().Margin(1, 2)
 
 func main() {
-	// if _, err := cache.Write([]byte("{\"payload\": \"nts\"}")); err != nil {
-	// 	log.Fatal(err)
-	// }
-
-	// c, err := cache.Read()
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	// fmt.Println(string(c))
-
 	p := tea.NewProgram(initialModel())
 	if _, err := p.Run(); err != nil {
 		fmt.Println("Error running program:", err)
@@ -51,10 +29,11 @@ func main() {
 }
 
 func initialModel() model {
-	channels := channel.GetChannelList()
-	items := []list.Item{}
-	for _, v := range channels {
-		items = append(items, item{id: v.GetId(), title: v.GetName(), desc: v.GetUrl(), channel: v})
+	channels := channel.GetChannelsList()
+
+	var items []list.Item = make([]list.Item, 0, len(channels))
+	for _, c := range channels {
+		items = append(items, c)
 	}
 
 	model := model{
@@ -62,7 +41,7 @@ func initialModel() model {
 	}
 
 	model.list.Title = "NTS Radio"
-	api.FetchLiveData()
+
 	return model
 }
 
@@ -100,7 +79,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
 
-	connector.LoadStream(m.list.SelectedItem().(item).channel)
+	ch := m.list.SelectedItem().(channel.NTSChannel)
+	connector.LoadStream(ch)
 
 	return m, cmd
 }

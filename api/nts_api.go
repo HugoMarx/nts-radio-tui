@@ -6,12 +6,14 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"nts-cli/cache"
 )
 
 const (
 	NTSApiBasePath = "https://www.nts.live/api/v2"
 	NTSApiLive     = NTSApiBasePath + "/live"
-	NTSAPiMixtapes = NTSApiBasePath + "/mixtapes"
+	NTSApiMixtapes = NTSApiBasePath + "/mixtapes"
 )
 
 type LiveResults struct {
@@ -90,23 +92,78 @@ type MixtapeMedia struct {
 	PictureThumb            string `json:"picture_thumb"`
 }
 
-func FetchLiveData() {
-	response, err := http.Get(NTSApiLive)
+func (l Live) Name() string {
+	return l.ChannelName
+}
+
+func (l Live) Desc() string {
+	return l.Now.Embeds.Details.Description
+}
+
+func (l Live) Medias() any {
+	return l.Now.Embeds.Details.Media
+}
+
+func (m Mixtape) Name() string {
+	return m.Title
+}
+
+func (m Mixtape) Desc() string {
+	return m.Description
+}
+
+func (m Mixtape) Medias() any {
+	return m.Media
+}
+
+func FetchMixtapeData() (MixtapeResults, error) {
+	responseData, err := get(NTSApiMixtapes)
 	if err != nil {
-		log.Println(err.Error())
+		log.Println(err)
+		return MixtapeResults{}, err
 	}
 
-	responseData, err := io.ReadAll(response.Body)
-	if err != nil {
+	if _, err := cache.Write(responseData); err != nil {
 		log.Fatal(err)
+	}
+
+	var mixtapesResults MixtapeResults
+	if err := json.Unmarshal(responseData, &mixtapesResults); err != nil {
+		log.Fatal(err)
+		return MixtapeResults{}, err
+	}
+
+	return mixtapesResults, nil
+}
+
+func FetchLiveData() (LiveResults, error) {
+	responseData, err := get(NTSApiLive)
+	if err != nil {
+		log.Println(err)
+		return LiveResults{}, err
 	}
 
 	var liveResults LiveResults
 	if err := json.Unmarshal(responseData, &liveResults); err != nil {
 		log.Fatal(err)
+		return LiveResults{}, err
 	}
 
-	// b, err := json.MarshalIndent(liveResults, "", "  ")
+	return liveResults, nil
+}
 
-	// log.Println(string(b))
+func get(url string) ([]byte, error) {
+	response, err := http.Get(url)
+	if err != nil {
+		log.Println(err.Error())
+		return []byte{}, err
+	}
+
+	responseData, err := io.ReadAll(response.Body)
+	if err != nil {
+		log.Fatal(err)
+		return []byte{}, err
+	}
+
+	return responseData, nil
 }
