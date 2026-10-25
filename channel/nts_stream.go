@@ -68,12 +68,12 @@ func GetLiveChannels() []NTSChannel {
 }
 
 func GetInfiniteMixtapesChannels() []NTSChannel {
+	ch := []NTSChannel{}
 	mixtapeData, err := api.FetchMixtapeData()
 	if err != nil {
-		log.Println("Unable to get mixtapes data.")
+		log.Println("Unable to get mixtapes data : %w", err)
+		return ch
 	}
-
-	ch := []NTSChannel{}
 
 	for _, v := range mixtapeData.Results {
 		ch = append(ch, NTSChannel{

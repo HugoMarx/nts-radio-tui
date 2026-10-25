@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -117,23 +118,16 @@ func (m Mixtape) Medias() any {
 }
 
 func FetchMixtapeData() (MixtapeResults, error) {
-	responseData, err := get(NTSApiMixtapes)
+	responseData, err := cache.LoadCache[MixtapeResults](
+		func() ([]byte, error) {
+			return get(NTSApiMixtapes)
+		},
+	)
 	if err != nil {
-		log.Println(err)
-		return MixtapeResults{}, err
+		return MixtapeResults{}, fmt.Errorf("fetch mixtape data : %w", err)
 	}
 
-	if _, err := cache.Write(responseData); err != nil {
-		log.Fatal(err)
-	}
-
-	var mixtapesResults MixtapeResults
-	if err := json.Unmarshal(responseData, &mixtapesResults); err != nil {
-		log.Fatal(err)
-		return MixtapeResults{}, err
-	}
-
-	return mixtapesResults, nil
+	return responseData, nil
 }
 
 func FetchLiveData() (LiveResults, error) {
@@ -153,10 +147,19 @@ func FetchLiveData() (LiveResults, error) {
 }
 
 func get(url string) ([]byte, error) {
-	response, err := http.Get(url)
+	client := http.Client{}
+	client.Timeout = time.Second * 10
+
+	response, err := client.Get(url)
 	if err != nil {
 		log.Println(err.Error())
 		return []byte{}, err
+	}
+
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return []byte{}, fmt.Errorf("NTS API : status %s", response.Status)
 	}
 
 	responseData, err := io.ReadAll(response.Body)
