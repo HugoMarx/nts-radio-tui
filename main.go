@@ -14,8 +14,11 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
+const title = "NTS Radio"
+
 type model struct {
-	list list.Model
+	list          list.Model
+	loadedChannel channel.NTSChannel
 }
 
 var docStyle = lipgloss.NewStyle().Margin(1, 2)
@@ -30,8 +33,7 @@ func main() {
 
 func initialModel() model {
 	channels := channel.GetChannelsList()
-
-	var items []list.Item = make([]list.Item, 0, len(channels))
+	items := make([]list.Item, 0, len(channels))
 	for _, c := range channels {
 		items = append(items, c)
 	}
@@ -40,19 +42,22 @@ func initialModel() model {
 		list: list.New(items, list.NewDefaultDelegate(), 0, 0),
 	}
 
-	model.list.Title = "NTS Radio"
+	model.list.Title = title
 
+	initChannel, err := channel.GetChannel(channels, "live_1")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	model.loadedChannel = initChannel
 	return model
 }
 
 func (m model) Init() tea.Cmd {
-	initChannel, err := channel.GetChannel("live_1")
-	if err != nil {
-		log.Println(err)
-	}
-	if err := connector.InitPlayer(initChannel); err != nil {
+	if err := connector.InitPlayer(m.loadedChannel); err != nil {
 		log.Fatal(err)
 	}
+
 	return nil
 }
 
@@ -67,10 +72,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			connector.Mute()
 		}
 
-		if msg.String() == "up" || msg.String() == "down" {
-			connector.GetMetadata()
-		}
-
 	case tea.WindowSizeMsg:
 		h, v := docStyle.GetFrameSize()
 		m.list.SetSize(msg.Width-h, msg.Height-v)
@@ -79,8 +80,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
 
-	ch := m.list.SelectedItem().(channel.NTSChannel)
-	connector.LoadStream(ch)
+	selectedChannel, ok := m.list.SelectedItem().(channel.NTSChannel)
+	if ok && selectedChannel.Id != m.loadedChannel.Id {
+		connector.LoadStream(selectedChannel)
+		m.loadedChannel = selectedChannel
+	}
 
 	return m, cmd
 }

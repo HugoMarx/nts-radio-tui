@@ -38,13 +38,12 @@ func (c NTSChannel) Description() string {
 	return c.Channel.Desc()
 }
 
-func GetChannel(id string) (NTSChannel, error) {
-	list := GetChannelsList()
-	i := slices.IndexFunc(list, func(ch NTSChannel) bool { return ch.Id == id })
+func GetChannel(channels []NTSChannel, id string) (NTSChannel, error) {
+	i := slices.IndexFunc(channels, func(ch NTSChannel) bool { return ch.Id == id })
 	if i == -1 {
 		return NTSChannel{}, fmt.Errorf("Channel id %s unknown", id)
 	}
-	return list[i], nil
+	return channels[i], nil
 }
 
 func GetLiveChannels() []NTSChannel {
