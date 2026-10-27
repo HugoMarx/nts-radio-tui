@@ -41,30 +41,53 @@ func (c NTSChannel) Description() string {
 func GetChannel(channels []NTSChannel, id string) (NTSChannel, error) {
 	i := slices.IndexFunc(channels, func(ch NTSChannel) bool { return ch.Id == id })
 	if i == -1 {
-		return NTSChannel{}, fmt.Errorf("Channel id %s unknown", id)
+		return NTSChannel{}, fmt.Errorf("GetChannel: Channel id %s unknown", id)
 	}
 	return channels[i], nil
 }
 
+func GetChannelIndex(channels []NTSChannel, id string) (int, error) {
+	i := slices.IndexFunc(channels, func(ch NTSChannel) bool { return ch.Id == id })
+	if i == -1 {
+		return i, fmt.Errorf("GetChannel: Channel id %s unknown", id)
+	}
+	return i, nil
+}
+
 func GetLiveChannels() []NTSChannel {
 	liveData, err := api.FetchLiveData()
-	if err != nil {
-		log.Println("Unable to get live data.")
-	}
-	return []NTSChannel{
+	liveChannels := []NTSChannel{
 		{
-			Id:         "live_1",
-			Channel:    liveData.Results[0],
+			Id: "live_1",
+			Channel: api.Live{
+				ChannelName: "Live 1",
+			},
 			StreamUrl:  NTSLiveStream1,
 			StreamType: "live",
 		},
 		{
-			Id:         "live_2",
-			Channel:    liveData.Results[1],
+			Id: "live_2",
+			Channel: api.Live{
+				ChannelName: "Live 2",
+			},
 			StreamUrl:  NTSLiveStream2,
 			StreamType: "live",
 		},
 	}
+
+	if err != nil {
+		log.Printf("Unable to get live data: %v", err)
+	}
+
+	for _, r := range liveData.Results {
+		idx, err := GetChannelIndex(liveChannels, fmt.Sprintf("live_%s", r.ChannelName))
+		if err == nil {
+			r.ChannelName = fmt.Sprintf("Live %s", r.ChannelName)
+			liveChannels[idx].Channel = r
+		}
+	}
+
+	return liveChannels
 }
 
 func GetInfiniteMixtapesChannels() []NTSChannel {

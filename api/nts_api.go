@@ -139,7 +139,7 @@ func FetchLiveData() (LiveResults, error) {
 
 	var liveResults LiveResults
 	if err := json.Unmarshal(responseData, &liveResults); err != nil {
-		log.Fatal(err)
+		log.Println(err)
 		return LiveResults{}, err
 	}
 
