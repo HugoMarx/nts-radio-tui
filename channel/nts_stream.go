@@ -94,7 +94,7 @@ func GetInfiniteMixtapesChannels() []NTSChannel {
 	ch := []NTSChannel{}
 	mixtapeData, err := api.FetchMixtapeData()
 	if err != nil {
-		log.Println("Unable to get mixtapes data : %w", err)
+		log.Printf("Unable to get mixtapes data : %s\n", err)
 		return ch
 	}
 

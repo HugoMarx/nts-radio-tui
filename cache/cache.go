@@ -2,9 +2,7 @@ package cache
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -69,12 +67,7 @@ func Read() ([]byte, error) {
 
 	cacheFile, err := os.ReadFile(path)
 	if err != nil {
-		log.Println(err)
-	}
-
-	if errors.Is(err, fs.ErrNotExist) {
-		log.Println("No cache.")
-		return []byte{}, nil
+		return []byte{}, err
 	}
 
 	return cacheFile, nil
@@ -110,6 +103,7 @@ func LoadCache[T any](fetch func() ([]byte, error)) (T, error) {
 			return decoded, nil
 		}
 	}
+	fetchErr := err
 
 	cachedData, err = Read()
 	if err == nil {
@@ -118,8 +112,9 @@ func LoadCache[T any](fetch func() ([]byte, error)) (T, error) {
 			return decoded, nil
 		}
 	}
+	cacheReadErr := err
 
-	return zero, fmt.Errorf("loadcache : %w", err)
+	return zero, fmt.Errorf("loadcache | fetch: %w, cache_read: %w", fetchErr, cacheReadErr)
 }
 
 func decode[T any](data []byte) (T, error) {

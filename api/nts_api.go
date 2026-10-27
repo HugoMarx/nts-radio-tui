@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"time"
 
@@ -133,13 +132,11 @@ func FetchMixtapeData() (MixtapeResults, error) {
 func FetchLiveData() (LiveResults, error) {
 	responseData, err := get(NTSApiLive)
 	if err != nil {
-		log.Println(err)
 		return LiveResults{}, err
 	}
 
 	var liveResults LiveResults
 	if err := json.Unmarshal(responseData, &liveResults); err != nil {
-		log.Println(err)
 		return LiveResults{}, err
 	}
 
@@ -152,7 +149,6 @@ func get(url string) ([]byte, error) {
 
 	response, err := client.Get(url)
 	if err != nil {
-		log.Println(err.Error())
 		return []byte{}, err
 	}
 
@@ -164,7 +160,6 @@ func get(url string) ([]byte, error) {
 
 	responseData, err := io.ReadAll(response.Body)
 	if err != nil {
-		log.Fatal(err)
 		return []byte{}, err
 	}
 
