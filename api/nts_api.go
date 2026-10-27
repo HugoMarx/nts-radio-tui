@@ -116,6 +116,14 @@ func (m Mixtape) Medias() any {
 	return m.Media
 }
 
+func (r MixtapeResults) Validate() error {
+	if len(r.Results) == 0 {
+		return fmt.Errorf("empty results")
+	}
+
+	return nil
+}
+
 func FetchMixtapeData() (MixtapeResults, error) {
 	responseData, err := cache.LoadCache[MixtapeResults](
 		func() ([]byte, error) {

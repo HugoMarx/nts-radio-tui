@@ -14,6 +14,10 @@ const (
 	maxAge        = 24 * time.Hour
 )
 
+type Validator interface {
+	Validate() error
+}
+
 func getCachePath() (string, error) {
 	cacheDir, err := os.UserCacheDir()
 	if err != nil {
@@ -73,10 +77,8 @@ func Read() ([]byte, error) {
 	return cacheFile, nil
 }
 
-func LoadCache[T any](fetch func() ([]byte, error)) (T, error) {
-	var cachedData []byte
+func LoadCache[T Validator](fetch func() ([]byte, error)) (T, error) {
 	var zero T
-	var decoded T
 
 	cacheOutdated, err := IsCacheOutdated()
 	if err != nil {
@@ -84,37 +86,45 @@ func LoadCache[T any](fetch func() ([]byte, error)) (T, error) {
 	}
 
 	if !cacheOutdated {
-		cachedData, err = Read()
-		if err == nil {
-			decoded, err = decode[T](cachedData)
-			if err == nil {
-				return decoded, nil
-			}
+		if cached, _, err := load[T](Read); err == nil {
+			return cached, nil
 		}
 	}
 
-	freshData, err := fetch()
-	if err == nil {
-		decoded, err = decode[T](freshData)
-		if err == nil {
-			if _, err = Write(freshData); err != nil {
-				log.Println(err)
-			}
-			return decoded, nil
+	fresh, freshData, fetchErr := load[T](fetch)
+	if fetchErr == nil {
+		if _, err := Write(freshData); err != nil {
+			log.Println(err)
 		}
+		return fresh, nil
 	}
-	fetchErr := err
 
-	cachedData, err = Read()
-	if err == nil {
-		decoded, err = decode[T](cachedData)
-		if err == nil {
-			return decoded, nil
-		}
+	stale, _, cacheReadErr := load[T](Read)
+	if cacheReadErr == nil {
+		return stale, nil
 	}
-	cacheReadErr := err
 
 	return zero, fmt.Errorf("loadcache | fetch: %w, cache_read: %w", fetchErr, cacheReadErr)
+}
+
+func load[T Validator](source func() ([]byte, error)) (T, []byte, error) {
+	var zero T
+
+	data, err := source()
+	if err != nil {
+		return zero, nil, err
+	}
+
+	decoded, err := decode[T](data)
+	if err != nil {
+		return zero, nil, err
+	}
+
+	if err := decoded.Validate(); err != nil {
+		return zero, nil, err
+	}
+
+	return decoded, data, nil
 }
 
 func decode[T any](data []byte) (T, error) {
