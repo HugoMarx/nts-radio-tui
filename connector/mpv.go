@@ -24,8 +24,8 @@ type MpvMessage struct {
 }
 
 var (
-	conn    net.Conn
-	encoder *json.Encoder
+	conn     net.Conn
+	encoder  *json.Encoder
 	debug, _ = tea.LogToFile("debug.log", "debug")
 )
 
@@ -48,8 +48,10 @@ func InitPlayer(channel channel.NTSChannel) error {
 		for {
 			response := MpvMessage{}
 
-			if err := decoder.Decode(&response); err != nil {
-				log.Fatal(err)
+			err := decoder.Decode(&response)
+			if err != nil {
+				log.Println(err)
+				return
 			}
 
 			log.Println(response)
@@ -78,7 +80,7 @@ func InitPlayer(channel channel.NTSChannel) error {
 	}
 
 	if err := mpvEnd.Close(); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	return nil

@@ -46,7 +46,7 @@ func initialModel() model {
 
 	initChannel, err := channel.GetChannel(channels, "live_1")
 	if err != nil {
-		log.Fatal(err)
+		log.Printf("init model: %s", err)
 	}
 
 	model.loadedChannel = initChannel
@@ -55,7 +55,7 @@ func initialModel() model {
 
 func (m model) Init() tea.Cmd {
 	if err := connector.InitPlayer(m.loadedChannel); err != nil {
-		log.Fatal(err)
+		log.Printf("player init failed: %s", err)
 	}
 
 	return nil
