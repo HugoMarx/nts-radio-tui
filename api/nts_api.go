@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"nts-cli/cache"
@@ -54,16 +55,17 @@ type Embeds struct {
 }
 
 type Details struct {
-	Status        string              `json:"status"`
-	Updated       time.Time           `json:"updated"`
-	Name          string              `json:"name"`
-	Description   string              `json:"description"`
-	Moods         []map[string]string `json:"moods"`
-	Genres        []map[string]string `json:"genres"`
-	LocationShort string              `json:"location_short"`
-	LocationLong  string              `json:"location_long"`
-	Media         BroadcastMedia      `json:"media"`
-	Links         []map[string]string `json:"links"`
+	Status          string              `json:"status"`
+	Updated         time.Time           `json:"updated"`
+	Name            string              `json:"name"`
+	Description     string              `json:"description"`
+	DescriptionHTML string              `json:"description_html"`
+	Moods           []map[string]string `json:"moods"`
+	Genres          []map[string]string `json:"genres"`
+	LocationShort   string              `json:"location_short"`
+	LocationLong    string              `json:"location_long"`
+	Media           BroadcastMedia      `json:"media"`
+	Links           []map[string]string `json:"links"`
 }
 
 type BroadcastMedia struct {
@@ -92,28 +94,63 @@ type MixtapeMedia struct {
 	PictureThumb            string `json:"picture_thumb"`
 }
 
-func (l Live) Name() string {
-	return l.ChannelName
+func (b Broadcast) Slot() string {
+	title := strings.ToUpper(b.Title)
+	if b.Start.IsZero() || b.End.IsZero() {
+		return title
+	}
+	return fmt.Sprintf(
+		"%s-%s %s",
+		b.Start.Local().Format("15:04"),
+		b.End.Local().Format("15:04"),
+		title,
+	)
 }
 
-func (l Live) Desc() string {
-	return l.Now.Embeds.Details.Description
+func (l Live) Name() string {
+	return l.ChannelName
 }
 
 func (l Live) Medias() any {
 	return l.Now.Embeds.Details.Media
 }
 
+func (l Live) NowPlaying() string {
+	return l.Now.Slot()
+}
+
+func (l Live) FormatInfo() string {
+	var info string
+	info += l.ChannelName + "\n"
+	info += "\n"
+	info += l.Now.Slot() + "\n"
+	info += "\n"
+	info += l.Now.Embeds.Details.Description + "\n"
+	info += "\n\n"
+	info += fmt.Sprintf("NEXT ON %s\n%s", l.ChannelName, l.Next.Slot())
+	return info
+}
+
 func (m Mixtape) Name() string {
 	return m.Title
 }
 
-func (m Mixtape) Desc() string {
-	return m.Description
+func (m Mixtape) NowPlaying() string {
+	return m.Subtitle
 }
 
 func (m Mixtape) Medias() any {
 	return m.Media
+}
+
+func (m Mixtape) FormatInfo() string {
+	var info string
+	info += strings.ToUpper(m.Title) + "\n"
+	info += "\n"
+	info += m.NowPlaying() + "\n"
+	info += "\n"
+	info += m.Description + "\n"
+	return info
 }
 
 func (r MixtapeResults) Validate() error {

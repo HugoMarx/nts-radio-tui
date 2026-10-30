@@ -68,6 +68,7 @@ func InitPlayer(channel channel.NTSChannel) error {
 		"--input-ipc-client=fd://3",
 		"--no-input-terminal",
 		"--msg-level=statusline=no",
+		"--idle",
 	)
 
 	cmd.ExtraFiles = []*os.File{mpvEnd}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 
 	"nts-cli/api"
 )
@@ -14,28 +15,29 @@ const (
 )
 
 type NTSChannel struct {
+	Channel
 	Id         string
-	Channel    Channel
 	StreamUrl  string
 	StreamType string
 }
 
 type Channel interface {
 	Name() string
-	Desc() string
+	NowPlaying() string
 	Medias() any
+	FormatInfo() string
 }
 
 func (c NTSChannel) FilterValue() string {
-	return c.Channel.Name()
+	return c.Name()
 }
 
 func (c NTSChannel) Title() string {
-	return c.Channel.Name()
+	return strings.ToUpper(c.Name())
 }
 
 func (c NTSChannel) Description() string {
-	return c.Channel.Desc()
+	return c.NowPlaying()
 }
 
 func GetChannel(channels []NTSChannel, id string) (NTSChannel, error) {
@@ -60,7 +62,7 @@ func GetLiveChannels() []NTSChannel {
 		{
 			Id: "live_1",
 			Channel: api.Live{
-				ChannelName: "Live 1",
+				ChannelName: "LIVE 1",
 			},
 			StreamUrl:  NTSLiveStream1,
 			StreamType: "live",
@@ -68,7 +70,7 @@ func GetLiveChannels() []NTSChannel {
 		{
 			Id: "live_2",
 			Channel: api.Live{
-				ChannelName: "Live 2",
+				ChannelName: "LIVE 2",
 			},
 			StreamUrl:  NTSLiveStream2,
 			StreamType: "live",
@@ -82,7 +84,7 @@ func GetLiveChannels() []NTSChannel {
 	for _, r := range liveData.Results {
 		idx, err := GetChannelIndex(liveChannels, fmt.Sprintf("live_%s", r.ChannelName))
 		if err == nil {
-			r.ChannelName = fmt.Sprintf("Live %s", r.ChannelName)
+			r.ChannelName = fmt.Sprintf("LIVE %s", r.ChannelName)
 			liveChannels[idx].Channel = r
 		}
 	}
