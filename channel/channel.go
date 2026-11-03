@@ -62,7 +62,7 @@ func GetLiveChannels() []NTSChannel {
 		{
 			Id: "live_1",
 			Channel: api.Live{
-				Id:          "0",
+				Id:          "1",
 				ChannelName: "LIVE 1",
 			},
 			StreamUrl:  NTSLiveStream1,
@@ -71,7 +71,7 @@ func GetLiveChannels() []NTSChannel {
 		{
 			Id: "live_2",
 			Channel: api.Live{
-				Id:          "1",
+				Id:          "2",
 				ChannelName: "LIVE 2",
 			},
 			StreamUrl:  NTSLiveStream2,

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"time"
 
 	"nts-cli/api"
@@ -41,8 +42,8 @@ func main() {
 	}
 }
 
-func tick() tea.Cmd {
-	return tea.Tick(time.Second*10, func(t time.Time) tea.Msg {
+func tick(d time.Duration) tea.Cmd {
+	return tea.Tick(d, func(t time.Time) tea.Msg {
 		return tickMsg{}
 	})
 }
@@ -85,29 +86,70 @@ func (m model) Init() tea.Cmd {
 		log.Printf("player init failed: %s", err)
 	}
 
-	return tick()
+	return tick(polling.NextPollDelay(m.lives()))
+}
+
+// lives renvoie une copie : la Cmd de polling tourne dans une autre goroutine pendant qu'Update modifie m.liveChannels.
+func (m model) lives() []api.Live {
+	var lives []api.Live
+	for _, b := range m.liveChannels {
+		if live, ok := b.Channel.(api.Live); ok {
+			lives = append(lives, live)
+		}
+	}
+	return lives
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tickMsg:
+		currentLives := m.lives()
 		cmd = func() tea.Msg {
-			return polling.WatchProgramChange(m.liveChannels[0].Channel.(api.Live))
+			return polling.WatchProgramChange(currentLives)
 		}
 
 		return m, cmd
 
-	case polling.BroadcastUpdateMsg:
-		// WIP
-		live := m.liveChannels[0].Channel.(api.Live) // 1. copie locale, adressable
-		// live.Now = msg.Live.Now                      // 2. modification de la copie
-		live.Now = api.Broadcast{
-			Title: "UPDATED " + time.Now().Local().Format(time.DateTime),
+	case polling.BroadcastsUpdateMsg:
+		if msg.Err != nil {
+			log.Printf("watch program change: %s", msg.Err)
+			return m, tick(polling.NextPollDelay(m.lives()))
 		}
-		m.liveChannels[0].Channel = live // 3. on remplace la valeur dans l'interface
-		m.bottomContainer.SetItem(0, m.liveChannels[0])
-		return m, tick()
+
+		var cmds []tea.Cmd
+		for _, updatedBc := range msg.Broadcasts {
+			id, err := channel.GetChannelIndex(m.liveChannels, "live_"+updatedBc.Id)
+			if err != nil {
+				log.Printf("watch program change: %s", err)
+				continue
+			}
+
+			live, ok := m.liveChannels[id].Channel.(api.Live)
+			if !ok {
+				continue
+			}
+			live.Now = updatedBc.Now
+			live.Next = updatedBc.Next
+
+			m.liveChannels[id].Channel = live
+
+			itemIdx := slices.IndexFunc(m.bottomContainer.Items(), func(it list.Item) bool {
+				ch, ok := it.(channel.NTSChannel)
+				return ok && ch.Id == m.liveChannels[id].Id
+			})
+			if itemIdx != -1 {
+				cmds = append(cmds, m.bottomContainer.SetItem(itemIdx, m.liveChannels[id]))
+			}
+
+			if m.loadedChannel.Id == m.liveChannels[id].Id {
+				m.loadedChannel = m.liveChannels[id]
+				m.topContainer.SetContent(m.loadedChannel.FormatInfo())
+			}
+		}
+
+		cmds = append(cmds, tick(polling.NextPollDelay(m.lives())))
+		return m, tea.Batch(cmds...)
 
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" || msg.String() == "q" {
@@ -123,7 +165,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		m.topContainer.SetHeight(msg.Height / 3)
 		m.topContainer.SetWidth(msg.Width / 2)
-		m.bottomContainer.SetSize(msg.Width-v, (msg.Height-m.topContainer.Height())-h*2)
+		m.bottomContainer.SetSize(msg.Width-h, (msg.Height-m.topContainer.Height())-v*2)
 	}
 
 	m.bottomContainer, cmd = m.bottomContainer.Update(msg)
