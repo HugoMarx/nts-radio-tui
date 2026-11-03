@@ -62,6 +62,7 @@ func GetLiveChannels() []NTSChannel {
 		{
 			Id: "live_1",
 			Channel: api.Live{
+				Id:          "0",
 				ChannelName: "LIVE 1",
 			},
 			StreamUrl:  NTSLiveStream1,
@@ -70,6 +71,7 @@ func GetLiveChannels() []NTSChannel {
 		{
 			Id: "live_2",
 			Channel: api.Live{
+				Id:          "1",
 				ChannelName: "LIVE 2",
 			},
 			StreamUrl:  NTSLiveStream2,
@@ -82,9 +84,9 @@ func GetLiveChannels() []NTSChannel {
 	}
 
 	for _, r := range liveData.Results {
-		idx, err := GetChannelIndex(liveChannels, fmt.Sprintf("live_%s", r.ChannelName))
+		idx, err := GetChannelIndex(liveChannels, fmt.Sprintf("live_%s", r.Id))
 		if err == nil {
-			r.ChannelName = fmt.Sprintf("LIVE %s", r.ChannelName)
+			r.ChannelName = fmt.Sprintf("LIVE %s", r.Id)
 			liveChannels[idx].Channel = r
 		}
 	}

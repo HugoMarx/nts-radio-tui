@@ -26,7 +26,8 @@ type MixtapeResults struct {
 }
 
 type Live struct {
-	ChannelName string    `json:"channel_name"`
+	Id          string `json:"channel_name"`
+	ChannelName string
 	Now         Broadcast `json:"now"`
 	Next        Broadcast `json:"next"`
 }

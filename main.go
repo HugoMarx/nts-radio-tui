@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
+	"nts-cli/api"
 	"nts-cli/channel"
 	"nts-cli/connector"
+	"nts-cli/polling"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -18,10 +21,13 @@ import (
 
 const title = "NTS Radio"
 
+type tickMsg struct{}
+
 type model struct {
 	topContainer    viewport.Model
 	bottomContainer list.Model
 	helpBar         help.Model
+	liveChannels    []channel.NTSChannel
 	loadedChannel   channel.NTSChannel
 }
 
@@ -35,11 +41,22 @@ func main() {
 	}
 }
 
+func tick() tea.Cmd {
+	return tea.Tick(time.Second*10, func(t time.Time) tea.Msg {
+		return tickMsg{}
+	})
+}
+
 func initialModel() model {
+	var liveChannels []channel.NTSChannel
+
 	channels := channel.GetChannelsList()
 	items := make([]list.Item, 0, len(channels))
 	for _, c := range channels {
 		items = append(items, c)
+		if c.StreamType == "live" {
+			liveChannels = append(liveChannels, c)
+		}
 	}
 
 	m := model{
@@ -49,11 +66,12 @@ func initialModel() model {
 
 	m.bottomContainer.Title = title
 
-	initChannel, err := channel.GetChannel(channels, "live_1")
+	initChannel, err := channel.GetChannel(liveChannels, "live_1")
 	if err != nil {
 		log.Printf("init model: %s", err)
 	}
 
+	m.liveChannels = liveChannels
 	m.loadedChannel = initChannel
 
 	m.topContainer.SetContent(m.loadedChannel.FormatInfo())
@@ -67,11 +85,30 @@ func (m model) Init() tea.Cmd {
 		log.Printf("player init failed: %s", err)
 	}
 
-	return nil
+	return tick()
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
 	switch msg := msg.(type) {
+	case tickMsg:
+		cmd = func() tea.Msg {
+			return polling.WatchProgramChange(m.liveChannels[0].Channel.(api.Live))
+		}
+
+		return m, cmd
+
+	case polling.BroadcastUpdateMsg:
+		// WIP
+		live := m.liveChannels[0].Channel.(api.Live) // 1. copie locale, adressable
+		// live.Now = msg.Live.Now                      // 2. modification de la copie
+		live.Now = api.Broadcast{
+			Title: "UPDATED " + time.Now().Local().Format(time.DateTime),
+		}
+		m.liveChannels[0].Channel = live // 3. on remplace la valeur dans l'interface
+		m.bottomContainer.SetItem(0, m.liveChannels[0])
+		return m, tick()
+
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" || msg.String() == "q" {
 			return m, tea.Quit
@@ -89,7 +126,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.bottomContainer.SetSize(msg.Width-v, (msg.Height-m.topContainer.Height())-h*2)
 	}
 
-	var cmd tea.Cmd
 	m.bottomContainer, cmd = m.bottomContainer.Update(msg)
 
 	selectedChannel, ok := m.bottomContainer.SelectedItem().(channel.NTSChannel)
